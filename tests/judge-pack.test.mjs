@@ -5,8 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
-import { buildJudgePack, collectPublicSource } from "../scripts/build-judge-pack.mjs";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { buildJudgePack, collectPublicSource, sanitizePinnedArchive } from "../scripts/build-judge-pack.mjs";
 
 async function fixture(t) {
   const base = await mkdtemp(path.join(os.tmpdir(), "proof-judge-pack-"));
@@ -135,7 +135,7 @@ test("real-project source exports retain the six exact upstream licences and exc
   assert.ok(!archive.stdout.includes("owner-notes"));assert.ok(!archive.stdout.includes("other-LICENSE"));
 });
 
-test("the pinned benchmark export strips tar identity without changing any frozen member bytes", async t => {
+test("the pinned benchmark export is idempotent and preserves every frozen member", async t => {
   const {root,base}=await fixture(t),relative="public/benchmarks/five-remediation-2026-11-05",actual=new URL(`../${relative}/`,import.meta.url);
   await mkdir(path.join(root,relative),{recursive:true});
   const archiveBytes=await readFile(new URL("first-implementation.tar.gz",actual)),freezeBytes=await readFile(new URL("first-freeze.json",actual));
@@ -146,10 +146,12 @@ test("the pinned benchmark export strips tar identity without changing any froze
   assert.equal(entry.bytes,exported.length);
   assert.equal(entry.sha256,createHash("sha256").update(exported).digest("hex"));
   assert.ok(manifest.redacted.includes(entry.file));
-  assert.notDeepEqual(exported,archiveBytes);
   assert.deepEqual(await readFile(path.join(root,entry.file)),archiveBytes);
   const expected=new Map(JSON.parse(freezeBytes).snapshot.implementation.map(row=>[row.file,row.sha256]));
   const tar=gunzipSync(exported);
+  const canonicalTarSha256 = "7958dacbc8e2ae9d9a96a9cfb348672c9ddfeb1d06d054722ee5830ab4e5d2fc";
+  assert.equal(createHash("sha256").update(tar).digest("hex"), canonicalTarSha256);
+  assert.equal(expected.size, 20);
   let offset=0;
   while(tar[offset]!==0){
     const header=tar.subarray(offset,offset+512);
@@ -165,6 +167,33 @@ test("the pinned benchmark export strips tar identity without changing any froze
   assert.deepEqual(rebuilt.find(row=>row.relative===entry.file).bytes,exported);
   assert.deepEqual(manifest.files.filter(item=>/\.(?:gz|bin)$/u.test(item.file)).map(item=>item.file),[`${relative}/first-implementation.tar.gz`]);
   const listed=spawnSync("tar",["-tzf",result.archive],{encoding:"utf8"});assert.equal(listed.status,0);assert.ok(listed.stdout.split(/\r?\n/u).includes(`./${entry.file}`));
+
+  await t.test("normalization removes synthetic tar owner, group and timestamp", async () => {
+    const taggedTar = Buffer.from(tar);
+    const header = taggedTar.subarray(0, 512);
+    header.write("0000123", 108, "ascii");
+    header.write("0000456", 116, "ascii");
+    header.write("00000000777", 136, "ascii");
+    header.write("fixture-owner", 265, "ascii");
+    header.write("fixture-group", 297, "ascii");
+    header.fill(32, 148, 156);
+    const checksum = header.reduce((sum, byte) => sum + byte, 0);
+    header.write(checksum.toString(8).padStart(6, "0"), 148, "ascii");
+    header[154] = 0;
+    const taggedArchive = gzipSync(taggedTar);
+    const fixturePin = {
+      bytes: taggedArchive.length,
+      sha256: createHash("sha256").update(taggedArchive).digest("hex"),
+      maxCompressedBytes: taggedArchive.length,
+      maxUncompressedBytes: taggedTar.length,
+      freeze: `${relative}/first-freeze.json`,
+      files: 20,
+      canonicalTarSha256,
+    };
+    const normalized = await sanitizePinnedArchive(root, entry.file, taggedArchive, fixturePin);
+    assert.notDeepEqual(taggedTar, tar);
+    assert.deepEqual(gunzipSync(normalized), tar);
+  });
 });
 
 test("tampered, oversized or frozen-source-mismatched baseline archives block export before output creation", async t => {
