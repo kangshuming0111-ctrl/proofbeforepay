@@ -2,9 +2,9 @@ name: Check public source
 
 on:
   push:
-    branches: [codex/public-release]
+    branches: [main]
   pull_request:
-    branches: [codex/public-release]
+    branches: [main]
 
 permissions:
   contents: read
