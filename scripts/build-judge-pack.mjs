@@ -83,7 +83,7 @@ function neutralTarMember(name, data) {
   return [header, data, Buffer.alloc((512 - data.length % 512) % 512)];
 }
 
-async function sanitizePinnedArchive(root, relative, bytes, pin) {
+export async function sanitizePinnedArchive(root, relative, bytes, pin) {
   const reject = () => {throw new Error(`Pinned benchmark archive validation failed: ${relative}`);};
   const isOriginal = bytes.length === pin.bytes && createHash("sha256").update(bytes).digest("hex") === pin.sha256;
   if (bytes.length > pin.maxCompressedBytes) reject();
