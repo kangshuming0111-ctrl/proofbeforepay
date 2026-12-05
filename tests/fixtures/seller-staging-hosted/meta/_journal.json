@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793620626642,
+      "tag": "0002_seller_reference_staging",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1793631309197,
+      "tag": "0003_seller_reference_policy_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793672905268,
+      "tag": "0004_capacity_reference",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1793676180714,
+      "tag": "0005_capacity_expanded",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793680000000,
+      "tag": "0006_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1793760000000,
+      "tag": "0007_time_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1793850000000,
+      "tag": "0008_enquiry_control",
+      "breakpoints": true
+    }
+  ]
+}
